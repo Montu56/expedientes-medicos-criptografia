@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expediente — Expedientes Médicos</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<div class="contenedor">
+  <div class="card">
+    <h1 id="titulo">Expediente</h1>
+    <p class="descripcion" id="subtitulo"></p>
+
+    <dl class="detalles-dl" id="detalles"></dl>
+
+    <div id="area-abrir">
+      <h2>Abrir expediente</h2>
+      <p class="descripcion">
+        Selecciona tu llave privada de cifrado (el archivo que termina en <code>_privada_rsa.pem</code>)
+        y escribe su contraseña. El expediente se abre en tu computadora y comprobamos que no haya sido modificado.
+      </p>
+      <form id="form-abrir" enctype="multipart/form-data">
+        <div id="msg" class="mensaje"></div>
+        <div class="campos-fila">
+          <div class="campo">
+            <label for="pem-rsa">Llave privada de cifrado</label>
+            <input type="file" id="pem-rsa" accept=".pem" required>
+          </div>
+          <div class="campo">
+            <label for="pwd-rsa">Contraseña de la llave</label>
+            <input type="password" id="pwd-rsa" required autocomplete="off">
+          </div>
+        </div>
+        <!-- TRAZA_MATEMATICA_LOCAL_V1 -->
+        <label style="display:block;margin:10px 0"><input type="checkbox" id="modo-demo-abrir">
+          Mostrar cálculos de descifrado y verificación (solo pruebas)</label>
+        <!-- DIDACTICA_LOCAL_V2 -->
+        <label style="display:block;margin:10px 0"><input type="checkbox" id="modo-didactico-abrir">
+          Mostrar explicación didáctica (XOR en binario y fórmulas comentadas)</label>
+        <button type="submit" class="boton" id="btn-abrir"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>Abrir expediente</button>
+      </form>
+    </div>
+
+    <div id="area-resultado" style="display:none"></div>
+  </div>
+</div>
+
+<script src="/js/comun.js"></script>
+<script src="/js/traza.js"></script>
+<script src="/js/didactica.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const expId = parseInt(params.get("id"));
+  let sesion = null;
+
+  async function cargar() {
+    sesion = await iniciarPagina("bandeja", "expediente");
+    try {
+      const r = await api(`/api/expedientes/${expId}/metadata`);
+      const e = r.expediente;
+      document.getElementById("titulo").textContent = e.nombre_archivo;
+      document.getElementById("subtitulo").textContent = `Expediente #${e.id}`;
+      document.getElementById("detalles").innerHTML = `
+        <dt>Remitente</dt>     <dd>${escapar(e.emisor.nombre)}</dd>
+        <dt>Destinatario</dt>  <dd>${escapar(e.receptor.nombre)}</dd>
+        <dt>Enviado</dt>       <dd>${formatearFecha(e.fecha)}</dd>
+      `;
+      // Si no soy el receptor, no muestro el formulario de abrir
+      if (e.receptor.id !== sesion.medico.id) {
+        document.getElementById("area-abrir").innerHTML =
+          '<div class="mensaje visible info">🔒 Solo el destinatario puede abrir este expediente.</div>';
+      }
+    } catch (err) {
+      document.getElementById("area-abrir").innerHTML =
+        `<div class="mensaje visible error">${escapar(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById("form-abrir").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("msg");
+    const btn = document.getElementById("btn-abrir");
+    ocultarMensaje(msg);
+    btn.disabled = true;
+    btn.textContent = "Abriendo...";
+    try {
+      const fd = new FormData();
+      fd.append("clave_privada_rsa", document.getElementById("pem-rsa").files[0]);
+      fd.append("password_rsa", document.getElementById("pwd-rsa").value);
+      if (document.getElementById("modo-demo-abrir").checked || document.getElementById("modo-didactico-abrir").checked) fd.append("modo_demo", "1");
+      const r = await api(`/api/expedientes/${expId}/abrir`, { method: "POST", body: fd });
+      mostrarResultado(r);
+    } catch (err) {
+      mostrarMensaje(msg, err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = icono("candado") + "Abrir expediente";
+    }
+  });
+
+  function mostrarResultado(r) {
+    document.getElementById("area-abrir").style.display = "none";
+    const cont = document.getElementById("area-resultado");
+    cont.style.display = "";
+
+    let franjaClase, franjaIcono, franjaTitulo, franjaDetalle;
+    if (r.estado === "valido") {
+      franjaClase = "valida"; franjaIcono = icono("check");
+      franjaTitulo = "Documento auténtico";
+      franjaDetalle = "Lo envió " + escapar(r.expediente.emisor.nombre) + " y no ha sido modificado desde que lo firmó.";
+    } else if (r.estado === "firma_invalida") {
+      franjaClase = "invalida"; franjaIcono = icono("equis");
+      franjaTitulo = "Documento modificado";
+      franjaDetalle = "Este expediente fue alterado después de enviarse. Por seguridad, no se mostrará.";
+    } else {
+      franjaClase = "corrupto"; franjaIcono = icono("alerta");
+      franjaTitulo = "Expediente dañado";
+      franjaDetalle = "No se puede abrir de forma segura. Pide al remitente que lo envíe de nuevo.";
+    }
+
+    let html = `
+      <div class="franja ${franjaClase}">
+        <div class="franja-icono">${franjaIcono}</div>
+        <div class="franja-texto">
+          <p class="franja-titulo">${franjaTitulo}</p>
+          <p class="franja-detalle">${franjaDetalle}</p>
+        </div>
+      </div>
+
+`;
+
+    if (r.estado === "valido") {
+      html += '<div id="visor" class="visor">Cargando...</div>';
+      html += '<div style="margin-top:14px"><button id="btn-descargar" class="boton secundario">Descargar</button></div>';
+    }
+
+    // Detalles técnicos: plegados por defecto (útiles para auditoría / demo)
+    html += `<details class="tecnico"><summary>Detalles técnicos de la verificación</summary><div class="contenido">
+      <div class="pasos">`;
+    for (const p of r.pasos) {
+      html += `<div class="paso">
+        <span class="${p.ok ? 'paso-check' : 'paso-x'}">${p.ok ? '✓' : '✗'}</span>
+        <span class="paso-nombre">${escapar(p.paso)}</span>
+        <span class="paso-detalle">${escapar(p.detalle)}</span>
+      </div>`;
+    }
+    html += `</div><dl class="detalles-dl">
+        <dt>Código del remitente</dt> <dd class="mono">${escapar(r.huella_ecdsa_emisor || "")}</dd>`;
+    if (r.estado === "valido") {
+      html += `<dt>Tipo de archivo</dt> <dd>${escapar(r.tipo_mime)}</dd>
+        <dt>Tamaño</dt>          <dd>${r.bytes} bytes</dd>
+        <dt>SHA-256</dt>         <dd class="mono">${escapar(r.sha256)}</dd>`;
+    }
+    html += `</dl>${renderizarTraza(r.traza)}${document.getElementById("modo-didactico-abrir").checked ? renderizarDidactica(r.traza) : ""}</div></details>`;
+    cont.innerHTML = html;
+
+    if (r.estado === "valido") {
+      const bytes = base64ABytes(r.documento_base64);
+      const visor = document.getElementById("visor");
+      if (r.tipo_mime && r.tipo_mime.startsWith("image/")) {
+        visor.innerHTML = `<img src="data:${r.tipo_mime};base64,${r.documento_base64}">`;
+      } else if (r.tipo_mime === "application/pdf") {
+        visor.innerHTML = `<iframe src="data:application/pdf;base64,${r.documento_base64}"></iframe>`;
+      } else if (r.tipo_mime && r.tipo_mime.startsWith("text/")) {
+        visor.textContent = new TextDecoder().decode(bytes);
+      } else {
+        visor.innerHTML = `<p style="text-align:center;color:var(--texto-3)">Vista previa no disponible. Haz clic en Descargar para abrirlo.</p>`;
+      }
+      document.getElementById("btn-descargar").addEventListener("click", () => {
+        const blob = new Blob([bytes], { type: r.tipo_mime || "application/octet-stream" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = r.nombre_archivo;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+    }
+  }
+
+  cargar();
+</script>
+</body>
+</html>

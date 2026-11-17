@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi perfil — Expedientes Médicos</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<div class="contenedor">
+  <div class="card">
+    <h1>Mi perfil</h1>
+    <p class="descripcion">Tus datos en la plataforma.</p>
+
+    <dl class="detalles-dl" id="datos"></dl>
+
+    <h2>Códigos de verificación</h2>
+    <p class="descripcion">
+      Si un colega quiere confirmar que tu cuenta es auténtica, compártele estos códigos por teléfono
+      o en persona. Si coinciden con los que él ve, confirma que la llave registrada en la plataforma es la tuya.
+    </p>
+
+    <div class="campo">
+      <label>Llave de firma</label>
+      <div class="huella" id="huella-ecdsa">Cargando...</div>
+    </div>
+    <div class="campo">
+      <label>Llave de cifrado</label>
+      <div class="huella" id="huella-rsa">Cargando...</div>
+    </div>
+
+    <div class="mensaje visible info">
+      🔒 Tus llaves privadas no se guardan en la plataforma: están solo en tu computadora,
+      protegidas con contraseña. Si las pierdes, no podrás abrir los expedientes que te envíen.
+    </div>
+  </div>
+</div>
+
+<script src="/js/comun.js"></script>
+<script>
+  iniciarPagina("perfil").then((s) => {
+    document.getElementById("datos").innerHTML = `
+      <dt>Usuario</dt>       <dd>@${escapar(s.medico.usuario)}</dd>
+      <dt>Nombre</dt>        <dd>${escapar(s.medico.nombre)}</dd>
+      <dt>Especialidad</dt>  <dd>${escapar(s.medico.especialidad)}</dd>
+    `;
+    document.getElementById("huella-ecdsa").textContent = s.huella_ecdsa;
+    document.getElementById("huella-rsa").textContent   = s.huella_rsa;
+  });
+</script>
+</body>
+</html>

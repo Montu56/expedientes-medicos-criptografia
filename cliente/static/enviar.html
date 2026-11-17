@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enviar expediente — Expedientes Médicos</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<div class="contenedor">
+  <div class="card">
+    <h1>Enviar expediente</h1>
+    <p class="descripcion">
+      Elige a quién enviarlo y el archivo. Lo firmaremos con tu llave y lo protegeremos
+      para que el destinatario lo abra con su llave.
+    </p>
+
+    <form id="form-enviar" enctype="multipart/form-data">
+      <div id="msg" class="mensaje"></div>
+
+      <div class="campos-fila">
+        <div class="campo">
+          <label for="receptor">Destinatario</label>
+          <select id="receptor" required>
+            <option value="">— Elige a quién enviárselo —</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="archivo">Expediente</label>
+          <span class="hint">PDF, Word, imagen o texto · máximo 10 MB</span>
+          <input type="file" id="archivo" required>
+        </div>
+      </div>
+
+      <h2>Tu firma digital</h2>
+      <p class="descripcion">
+        Selecciona tu llave privada de firma (el archivo que termina en <code>_privada_ecdsa.pem</code>) y escribe su contraseña.
+      </p>
+      <div class="campos-fila">
+        <div class="campo">
+          <label for="pem-ecdsa">Llave privada de firma</label>
+          <input type="file" id="pem-ecdsa" accept=".pem" required>
+        </div>
+        <div class="campo">
+          <label for="pwd-ecdsa">Contraseña de la llave</label>
+          <input type="password" id="pwd-ecdsa" required autocomplete="off">
+        </div>
+      </div>
+
+      <div class="mensaje visible info" style="margin:16px 0 22px 0">
+        🔒 Tu documento, tu llave privada y tu contraseña <strong>no salen de tu computadora</strong>.
+        Al servidor se envía el expediente cifrado y firmado, junto con el destinatario y el nombre del archivo.
+      </div>
+
+      <!-- TRAZA_MATEMATICA_LOCAL_V1: SOLO PARA EXPEDIENTES FICTICIOS -->
+      <label style="display:block;margin:10px 0"><input type="checkbox" id="modo-demo">
+        Mostrar cálculos criptográficos (solo pruebas con documentos ficticios)</label>
+      <!-- DIDACTICA_LOCAL_V2 -->
+      <label style="display:block;margin:10px 0"><input type="checkbox" id="modo-didactico">
+        Mostrar explicación didáctica (XOR en binario y fórmulas comentadas)</label>
+      <button type="submit" class="boton" id="btn-enviar"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>Firmar y enviar</button>
+    </form>
+
+    <details class="tecnico" id="tecnico-envio" style="display:none">
+      <summary>Detalles técnicos del envío</summary>
+      <div class="contenido"><dl class="detalles-dl" id="tecnico-datos"></dl><div id="traza-panel"></div></div>
+    </details>
+  </div>
+</div>
+
+<script src="/js/comun.js"></script>
+<script src="/js/traza.js"></script>
+<script src="/js/didactica.js"></script>
+<script>
+  async function cargarMedicos() {
+    const r = await api("/api/medicos");
+    const sel = document.getElementById("receptor");
+    for (const m of r.medicos) {
+      const op = document.createElement("option");
+      op.value = m.id;
+      op.textContent = `${m.nombre} — ${m.especialidad}`;
+      sel.appendChild(op);
+    }
+  }
+
+  document.getElementById("form-enviar").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("msg");
+    const btn = document.getElementById("btn-enviar");
+    ocultarMensaje(msg);
+    btn.disabled = true;
+    btn.textContent = "Protegiendo y enviando...";
+    try {
+      const fd = new FormData();
+      fd.append("receptor_id", document.getElementById("receptor").value);
+      fd.append("archivo", document.getElementById("archivo").files[0]);
+      fd.append("clave_privada_ecdsa", document.getElementById("pem-ecdsa").files[0]);
+      fd.append("password_ecdsa", document.getElementById("pwd-ecdsa").value);
+      if (document.getElementById("modo-demo").checked || document.getElementById("modo-didactico").checked) fd.append("modo_demo", "1");
+      const r = await api("/api/enviar", { method: "POST", body: fd });
+      mostrarMensaje(msg, "✓ " + r.mensaje, "exito");
+      document.getElementById("tecnico-datos").innerHTML = `
+        <dt>Firma</dt>               <dd>ECDSA P-256 + SHA-256 · ${r.detalle.firma_bytes} bytes</dd>
+        <dt>Documento cifrado</dt>   <dd>AES-256-CBC · ${r.detalle.documento_cifrado_bytes} bytes</dd>
+        <dt>Llave AES protegida</dt> <dd>RSA-3072 OAEP · ${r.detalle.clave_envuelta_bytes} bytes</dd>
+        <dt>Código del destinatario</dt> <dd class="mono">${escapar(r.detalle.huella_rsa_receptor || "")}</dd>`;
+      document.getElementById("traza-panel").innerHTML =
+        renderizarTraza(r.traza) +
+        (document.getElementById("modo-didactico").checked ? renderizarDidactica(r.traza) : "");
+      document.getElementById("tecnico-envio").style.display = "";
+      document.getElementById("form-enviar").reset();
+    } catch (err) {
+      mostrarMensaje(msg, err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = icono("enviar") + "Firmar y enviar";
+    }
+  });
+
+  iniciarPagina("enviar").then(cargarMedicos);
+</script>
+</body>
+</html>

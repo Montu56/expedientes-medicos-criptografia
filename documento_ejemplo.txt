@@ -1,0 +1,20 @@
+EXPEDIENTE MEDICO - DOCUMENTO DE PRUEBA
+
+Paciente: Juan Perez
+Edad: 35 años
+Fecha de consulta: 18/10/2026
+
+Diagnóstico:
+    Hipertensión arterial estadio 1.
+    Dislipidemia leve.
+
+Tratamiento prescrito:
+    - Losartán 50 mg, 1 tableta cada 24 horas.
+    - Atorvastatina 20 mg por la noche.
+    - Dieta baja en sodio, actividad física 150 min/semana.
+
+Siguiente cita: 15/11/2026.
+
+Médico responsable:
+    Dra. Alicia Ramírez
+    Cardiología

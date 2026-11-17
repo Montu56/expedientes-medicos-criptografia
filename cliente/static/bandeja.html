@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bandeja — Expedientes Médicos</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<div class="contenedor">
+  <div class="card">
+    <h1>Bandeja</h1>
+    <p class="descripcion">Expedientes que te enviaron y que enviaste. Haz clic en uno para abrirlo.</p>
+
+    <div class="resumen" id="resumen"></div>
+
+    <div class="tabs" style="margin-bottom:16px">
+      <button id="tab-recibidos" class="activa">Recibidos</button>
+      <button id="tab-enviados">Enviados</button>
+    </div>
+
+    <div id="lista"></div>
+  </div>
+</div>
+
+<script src="/js/comun.js"></script>
+<script>
+  let modo = "recibidos";
+  const tabR = document.getElementById("tab-recibidos");
+  const tabE = document.getElementById("tab-enviados");
+  const lista = document.getElementById("lista");
+
+  tabR.addEventListener("click", () => { modo = "recibidos"; tabR.classList.add("activa"); tabE.classList.remove("activa"); cargar(); });
+  tabE.addEventListener("click", () => { modo = "enviados";  tabE.classList.add("activa"); tabR.classList.remove("activa"); cargar(); });
+
+  async function cargar() {
+    lista.innerHTML = '<p style="padding:16px;color:var(--texto-3)">Cargando...</p>';
+    try {
+      const r = await api("/api/" + modo);
+      const exps = r.expedientes;
+      if (exps.length === 0) {
+        lista.innerHTML = `<div class="vacio"><div class="ilustracion">${icono(modo === "recibidos" ? "bandeja" : "enviar")}</div>
+          <strong>${modo === "recibidos" ? "No has recibido expedientes" : "Aún no has enviado expedientes"}</strong>
+          ${modo === "recibidos" ? "Cuando un colega te envíe uno, aparecerá aquí." : "Usa la pestaña Enviar para compartir uno."}</div>`;
+        return;
+      }
+      let html = `<table class="tabla"><thead><tr>
+        <th>Fecha</th>
+        <th>${modo === "recibidos" ? "Remitente" : "Destinatario"}</th>
+        <th>Archivo</th>
+        <th>Estado</th>
+      </tr></thead><tbody>`;
+      for (const e of exps) {
+        const persona = modo === "recibidos" ? e.emisor_nombre : e.receptor_nombre;
+        const no_leido = (modo === "recibidos" && !e.leido);
+        html += `<tr class="${no_leido ? 'no-leido' : ''}" onclick="location.href='/expediente.html?id=${e.id}'">
+          <td>${formatearFecha(e.fecha)}</td>
+          <td>${escapar(persona)}</td>
+          <td>${escapar(e.nombre_archivo)}</td>
+          <td>${modo === "recibidos" ? (e.leido ? '<span class="chip">leído</span>' : '<span class="chip ok">nuevo</span>') : '<span class="chip">enviado</span>'}</td>
+        </tr>`;
+      }
+      html += "</tbody></table>";
+      lista.innerHTML = html;
+    } catch (err) {
+      lista.innerHTML = `<div class="mensaje visible error">${escapar(err.message)}</div>`;
+    }
+  }
+
+  async function cargarResumen() {
+    try {
+      const [rec, env] = await Promise.all([api("/api/recibidos"), api("/api/enviados")]);
+      const nuevos = rec.expedientes.filter((e) => !e.leido).length;
+      document.getElementById("resumen").innerHTML = `
+        <div class="dato"><span class="insignia">${icono("bandeja")}</span><div><b>${rec.expedientes.length}</b><span>Recibidos</span></div></div>
+        <div class="dato"><span class="insignia">${icono("documento")}</span><div><b>${nuevos}</b><span>Sin leer</span></div></div>
+        <div class="dato"><span class="insignia">${icono("enviar")}</span><div><b>${env.expedientes.length}</b><span>Enviados</span></div></div>`;
+    } catch (_) {}
+  }
+
+  iniciarPagina("bandeja").then(() => { cargarResumen(); cargar(); });
+</script>
+</body>
+</html>

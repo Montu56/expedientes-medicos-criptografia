@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expedientes Médicos — Acceso</title>
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+<div class="contenedor-centro">
+  <div class="acceso-logo"><span data-logo="44"></span>Expedientes Médicos</div>
+
+  <div class="card">
+    <h1 class="titulo-grande">Bienvenido</h1>
+    <p class="subtitulo">Inicia sesión o crea tu cuenta para continuar.</p>
+
+    <div class="tabs">
+      <button id="tab-login" class="activa">Iniciar sesión</button>
+      <button id="tab-registro">Crear cuenta</button>
+    </div>
+
+    <!-- LOGIN -->
+    <form id="form-login">
+      <div id="msg-login" class="mensaje"></div>
+      <div class="campo">
+        <label for="usuario-login">Usuario</label>
+        <input type="text" id="usuario-login" required autocomplete="username">
+      </div>
+      <div class="campo">
+        <label for="contrasena-login">Contraseña</label>
+        <input type="password" id="contrasena-login" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="boton" style="width:100%">Entrar</button>
+    </form>
+
+    <!-- REGISTRO -->
+    <form id="form-registro" style="display:none" enctype="multipart/form-data">
+      <div id="msg-registro" class="mensaje"></div>
+      <p class="descripcion">
+        Completa tus datos y agrega tus 2 llaves públicas para empezar a enviar y recibir expedientes.
+      </p>
+
+      <div class="campos-fila">
+        <div class="campo">
+          <label for="r-usuario">Usuario</label>
+          <span class="hint">minúsculas y números</span>
+          <input type="text" id="r-usuario" required pattern="[a-z0-9_.-]{3,32}">
+        </div>
+        <div class="campo">
+          <label for="r-contrasena">Contraseña</label>
+          <span class="hint">mínimo 6 caracteres</span>
+          <input type="password" id="r-contrasena" required minlength="6">
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="r-nombre">Nombre completo</label>
+        <input type="text" id="r-nombre" required placeholder="Dra. Alicia Ramírez">
+      </div>
+      <div class="campo">
+        <label for="r-especialidad">Especialidad</label>
+        <input type="text" id="r-especialidad" required placeholder="Cardiología">
+      </div>
+
+      <h2>Tus llaves públicas</h2>
+      <div class="campo">
+        <label for="r-pub-ecdsa">Llave pública de firma</label>
+        <span class="hint">archivo que termina en <code>_publica_ecdsa.pem</code></span>
+        <input type="file" id="r-pub-ecdsa" accept=".pem" required>
+      </div>
+      <div class="campo">
+        <label for="r-pub-rsa">Llave pública de cifrado</label>
+        <span class="hint">archivo que termina en <code>_publica_rsa.pem</code></span>
+        <input type="file" id="r-pub-rsa" accept=".pem" required>
+      </div>
+
+      <div class="mensaje visible info" style="margin-bottom:18px">
+        🔒 Nunca agregues aquí tus llaves <strong>privadas</strong>. Guárdalas en un lugar seguro:
+        solo te las pediremos al enviar o abrir un expediente, y no salen de tu computadora.
+      </div>
+
+      <button type="submit" class="boton" style="width:100%">Crear cuenta</button>
+    </form>
+  </div>
+</div>
+
+<script src="/js/comun.js"></script>
+<script>
+  fondoDecorativo();
+  document.querySelectorAll("[data-icono]").forEach((el) => el.innerHTML = icono(el.dataset.icono));
+  document.querySelectorAll("[data-logo]").forEach((el) => el.innerHTML = logo(+el.dataset.logo));
+
+  const tabLogin = document.getElementById("tab-login");
+  const tabReg = document.getElementById("tab-registro");
+  const formLogin = document.getElementById("form-login");
+  const formReg = document.getElementById("form-registro");
+
+  tabLogin.addEventListener("click", () => {
+    tabLogin.classList.add("activa"); tabReg.classList.remove("activa");
+    formLogin.style.display = ""; formReg.style.display = "none";
+  });
+  tabReg.addEventListener("click", () => {
+    tabReg.classList.add("activa"); tabLogin.classList.remove("activa");
+    formReg.style.display = ""; formLogin.style.display = "none";
+  });
+
+  // Login
+  formLogin.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("msg-login");
+    ocultarMensaje(msg);
+    try {
+      await api("/api/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          usuario: document.getElementById("usuario-login").value,
+          contrasena: document.getElementById("contrasena-login").value,
+        }),
+      });
+      location.href = "/bandeja.html";
+    } catch (err) {
+      mostrarMensaje(msg, err.message);
+    }
+  });
+
+  // Registro
+  formReg.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("msg-registro");
+    ocultarMensaje(msg);
+    const fd = new FormData();
+    fd.append("usuario", document.getElementById("r-usuario").value);
+    fd.append("contrasena", document.getElementById("r-contrasena").value);
+    fd.append("nombre", document.getElementById("r-nombre").value);
+    fd.append("especialidad", document.getElementById("r-especialidad").value);
+    fd.append("clave_publica_ecdsa", document.getElementById("r-pub-ecdsa").files[0]);
+    fd.append("clave_publica_rsa",   document.getElementById("r-pub-rsa").files[0]);
+    try {
+      const r = await api("/api/registro", { method: "POST", body: fd });
+      mostrarMensaje(msg,
+        "¡Cuenta creada! Ya puedes iniciar sesión.",
+        "exito");
+      formReg.reset();
+      setTimeout(() => tabLogin.click(), 1800);
+    } catch (err) {
+      mostrarMensaje(msg, err.message);
+    }
+  });
+</script>
+</body>
+</html>

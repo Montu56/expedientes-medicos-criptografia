@@ -1,0 +1,45 @@
+
+# ==========================================
+# EXPEDIENTES MEDICOS - GITIGNORE
+# ==========================================
+
+# Entornos virtuales de Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Variables de entorno y secretos
+.env
+.env.*
+*.key
+.clave_sesion
+
+# Claves criptograficas y certificados
+*.pem
+*.crt
+*.cert
+servidor/tls/
+cliente/servidores_confiables.json
+
+# Bases de datos y respaldos
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+servidor/datos/
+servidor/datos_anteriores_*/
+servidor/datos_respaldo_*/
+respaldo_*/
+
+# Expedientes cifrados y archivos temporales
+*.bin
+caja_*/
+expmed_cliente_*/
+
+# Archivos duplicados
+expedientes_github/
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db

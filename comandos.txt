@@ -1,0 +1,113 @@
+
+Lista de comandos (versión cifrado de extremo a extremo con cliente local en Python)
+
+# ====================================================================
+# creación de llaves
+# Ejecutar UNA sola vez.
+# ====================================================================
+
+cd ~/Documents/Escom/7timo/cripto\ 2\ /proyecto/expedientes_medicos
+source venv/bin/activate
+
+mkdir -p ~/mis_llaves_alicia
+python3 scripts_cripto/firma_cifrado.py --medico alicia --carpeta ~/mis_llaves_alicia
+
+mkdir -p ~/mis_llaves_bruno
+python3 scripts_cripto/firma_cifrado.py --medico bruno --carpeta ~/mis_llaves_bruno
+
+
+# ====================================================================
+# TERMINAL 1 — SERVIDOR CENTRAL (puerto 5050)
+# Solo guarda llaves PUBLICAS y los 3 .bin. Dejalo corriendo.
+# Anota la HUELLA SHA-256 que imprime al arrancar.
+# ====================================================================
+
+cd ~/Documents/Escom/7timo/cripto\ 2\ /proyecto/expedientes_medicos
+source venv/bin/activate
+cd servidor
+python3 app.py --puerto 5050
+
+
+# ====================================================================
+# TERMINAL 2 — CLIENTE LOCAL DE ALICIA (puerto 8001)
+# Aqui corren los pasos 1-3 (firmar, cifrar, envolver).
+# La primera vez pregunta si la huella coincide con la del central: s
+# ====================================================================
+
+cd ~/Documents/Escom/7timo/cripto\ 2\ /proyecto/expedientes_medicos
+source venv/bin/activate
+python3 cliente/cliente_local.py --servidor https://127.0.0.1:5050 --puerto 8001
+
+
+# ====================================================================
+# TERMINAL 3 — CLIENTE LOCAL DE BRUNO (puerto 8002)
+# Aqui corren los pasos 4-5 (descifrar, verificar).
+# ====================================================================
+
+cd ~/Documents/Escom/7timo/cripto\ 2\ /proyecto/expedientes_medicos
+source venv/bin/activate
+python3 cliente/cliente_local.py --servidor https://127.0.0.1:5050 --puerto 8002
+
+
+# ====================================================================
+# TERMINAL 4 — ALTERAR EXPEDIENTE EN EL CENTRAL (demo del bit flip)
+# Despues de haber enviado el expediente #1, ejecuta:
+# ====================================================================
+
+cd ~/Documents/Escom/7timo/cripto\ 2\ /proyecto/expedientes_medicos
+source venv/bin/activate
+cd servidor
+python3 alterar_expediente.py 1
+
+
+# ====================================================================
+# RESTAURAR el expediente despues de la alteracion
+# ====================================================================
+
+python3 alterar_expediente.py 1 --restaurar
+
+
+# ====================================================================
+# URLs PARA EL NAVEGADOR (son los CLIENTES LOCALES, no el central)
+# ====================================================================
+
+# Alicia:   http://127.0.0.1:8001
+# Bruno:    http://127.0.0.1:8002
+
+
+# ====================================================================
+# ARCHIVOS QUE VAS A ELEGIR EN EL FRONTEND
+# ====================================================================
+
+# Al REGISTRAR a Alicia (en 8001) — viajan al central (son publicas):
+#   Clave publica ECDSA  →  ~/mis_llaves_alicia/alicia_publica_ecdsa.pem
+#   Clave publica RSA    →  ~/mis_llaves_alicia/alicia_publica_rsa.pem
+
+# Al REGISTRAR a Bruno (en 8002):
+#   Clave publica ECDSA  →  ~/mis_llaves_bruno/bruno_publica_ecdsa.pem
+#   Clave publica RSA    →  ~/mis_llaves_bruno/bruno_publica_rsa.pem
+
+# Al ENVIAR expediente (Alicia en 8001) — se quedan en la PC de Alicia:
+#   Archivo              →  ~/Documents/Escom/7timo/cripto 2 /proyecto/expedientes_medicos/documento_ejemplo.txt
+#   Clave privada ECDSA  →  ~/mis_llaves_alicia/alicia_privada_ecdsa.pem
+
+# Al ABRIR expediente (Bruno en 8002) — se queda en la PC de Bruno:
+#   Clave privada RSA    →  ~/mis_llaves_bruno/bruno_privada_rsa.pem
+
+
+# ====================================================================
+# ARCHIVOS A ABRIR EN VS CODE PARA MOSTRAR EN EL VIDEO
+# ====================================================================
+
+# 1. cliente/cliente_local.py -> api_enviar  (pasos 1-3 en la PC de Alicia; sube solo los .bin)
+# 2. cliente/crypto_servicio.py              (el mismo puente de antes: llama a los 6 scripts)
+# 3. scripts_cripto/cifrar_documento.py      (EL AES - foco del video)
+# 4. scripts_cripto/descifrar_documento.py   (lado inverso)
+# 5. servidor/app.py -> api_enviar           (el central solo recibe y guarda los 3 .bin)
+
+
+# ====================================================================
+# PARA APAGAR TODO
+# ====================================================================
+
+# Ctrl + C  en cada terminal
